@@ -1,0 +1,10 @@
+# Ignore everything
+*
+
+# ...but still descend into subdirectories
+!*/
+
+# Keep these
+!*.scm
+!*.pdf
+!.gitignore

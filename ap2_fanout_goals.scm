@@ -53,14 +53,14 @@
 
     (defrole TS
         (vars (user agent merchant name) (item total data))
-        (trace 
+        (trace
                (recv  (cat item merchant total (pubk agent)))
-               (send (cat 
-                        (openCheckoutMandate item merchant user agent) 
-                        (openPaymentMandate total 
+               (send (cat
+                        (openCheckoutMandate item merchant user agent)
+                        (openPaymentMandate total
                             (hash (openCheckoutMandate item merchant user agent))  user agent)))
                ))
-                
+
     (defrole agent
         (vars (user agent merchant cp name) (item total token data) (orderId n1 text))
         (trace
@@ -253,3 +253,45 @@
            (non (privk agent)))
       (= zc1 zc2)))
   (comment "SG3-U, scripted fan-out, agent key secret"))
+
+;; SG1-M and SG2, merchant view, as in ap2_goals.scm. orig_M = Non(sk U), Non(sk M),
+;; Non(sk C), Uniq(o). No assumption on (privk agent). These goals come after the
+;; SG3-U goals so that the SG3-U shape labels stay the same.
+(defgoal ap2
+  (forall ((z strd) (user agent merchant cp name) (item total token data) (orderId n1 text))
+    (implies
+      (and (p "merchant" z 3)
+           (p "merchant" "user" z user) (p "merchant" "agent" z agent)
+           (p "merchant" "merchant" z merchant) (p "merchant" "cp" z cp)
+           (p "merchant" "item" z item) (p "merchant" "total" z total)
+           (p "merchant" "token" z token) (p "merchant" "orderId" z orderId)
+           (p "merchant" "n1" z n1)
+           (non (privk user)) (non (privk merchant)) (non (privk cp))
+           (uniq-at orderId z 1))
+      (exists ((z-0 z-1 strd))
+        (and (p "TS" z-0 2)
+             (p "TS" "user" z-0 user) (p "TS" "agent" z-0 agent)
+             (p "TS" "merchant" z-0 merchant) (p "TS" "item" z-0 item)
+             (p "TS" "total" z-0 total)
+             (p "CP" z-1 2)
+             (p "CP" "user" z-1 user) (p "CP" "agent" z-1 agent) (p "CP" "cp" z-1 cp)
+             (p "CP" "total" z-1 total) (p "CP" "n1" z-1 n1) (p "CP" "token" z-1 token)
+             (p "CP" "txId" z-1 (hash item merchant orderId (enc (hash item merchant orderId) (privk merchant))))
+             (p "CP" "ocm" z-1 (hash "open" "checkout" item merchant (pubk agent) (enc (hash "open" "checkout" item merchant (pubk agent)) (privk user))))))))
+  (comment "SG1-M and SG2"))
+
+;; SG1-C, accepting-CP view (k_acc = 2), as in ap2_goals.scm.
+;; orig_C = Non(sk U), Non(sk C), Uniq(t).
+(defgoal ap2
+  (forall ((z strd) (user agent cp name) (total token data) (ocm mesg))
+    (implies
+      (and (p "CP" z 2)
+           (p "CP" "user" z user) (p "CP" "agent" z agent) (p "CP" "cp" z cp)
+           (p "CP" "total" z total) (p "CP" "ocm" z ocm) (p "CP" "token" z token)
+           (non (privk user)) (non (privk cp)) (uniq-at token z 1))
+      (exists ((z-0 strd) (item data) (merchant name))
+        (and (p "TS" z-0 2)
+             (p "TS" "user" z-0 user) (p "TS" "agent" z-0 agent) (p "TS" "total" z-0 total)
+             (p "TS" "item" z-0 item) (p "TS" "merchant" z-0 merchant)
+             (= ocm (hash "open" "checkout" item merchant (pubk agent) (enc (hash "open" "checkout" item merchant (pubk agent)) (privk user))))))))
+  (comment "SG1-C"))
